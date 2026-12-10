@@ -270,6 +270,7 @@ export default function HotelReviews({
    */
   useEffect(() => {
     if (showReviewForm) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch eligible bookings when the review form opens.
       loadEligibleBookings();
     }
   }, [
@@ -282,6 +283,7 @@ export default function HotelReviews({
    */
   useEffect(() => {
     if (!hotelId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch initial review state.
       loadReviews();
       return;
     }
