@@ -52,9 +52,9 @@ export default function PaymentPage() {
   const [nightsFromUrl, setNightsFromUrl] = useState(0);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialize booking state from the current URL.
     const params = new URLSearchParams(window.location.search);
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialize booking state from the current URL.
     setHotelSlug(params.get("hotel") || "");
     setRoomId(params.get("room") || "");
     setCheckIn(params.get("checkIn") || "");
