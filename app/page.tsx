@@ -179,6 +179,8 @@ function getHotelPrice(hotel: DatabaseHotel): number {
   return 0;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const [
     { data: databaseHotels, error: hotelsError },
