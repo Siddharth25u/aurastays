@@ -115,7 +115,7 @@ type Review = {
 };
 
 type StaffMember = {
-  id: number;
+  id: string;
   name: string;
   role: string;
   email: string;
@@ -174,19 +174,6 @@ const searchPlaceholders: Partial<Record<Page, string>> = {
    LOCAL DATA
    Hotels are NOT here. Hotels come directly from Supabase.
 ========================================================= */
-
-const initialStaff: StaffMember[] = [
-  { id: 1, name: "Aman Rawat", role: "Property Manager", email: "aman@staylux.com", status: "Active" },
-  { id: 2, name: "Riya Sharma", role: "Front Desk", email: "riya@staylux.com", status: "Active" },
-  { id: 3, name: "Karan Singh", role: "Housekeeping", email: "karan@staylux.com", status: "Inactive" },
-];
-
-const initialProfile: Profile = {
-  name: "Siddharth Bhandari",
-  email: "owner@staylux.com",
-  phone: "+91 98765 43210",
-  role: "Property Owner",
-};
 
 const emptyPropertyForm = {
   id: "",
@@ -443,8 +430,8 @@ export default function OwnerPage() {
   const [bookingsLoading, setBookingsLoading] = useState(true);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [bookingActionId, setBookingActionId] = useState<string | null>(null);
-  const [staff, setStaff] = useState<StaffMember[]>(initialStaff);
-  const [profile, setProfile] = useState<Profile>(initialProfile);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [profile, setProfile] = useState<Profile>({ name: "", email: "", phone: "", role: "Property Owner" });
 
   /* ---------- Search / filter ---------- */
 
@@ -569,22 +556,51 @@ export default function OwnerPage() {
     }
   }, []);
 
+  const loadOwnerStaff = useCallback(async () => {
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) { setStaff([]); return; }
+      const { data, error } = await supabase.from("owner_staff")
+        .select("id, name, role, email, status")
+        .eq("owner_id", authData.user.id)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      setStaff((data ?? []).map((row) => ({
+        id: String(row.id), name: String(row.name), role: String(row.role),
+        email: String(row.email), status: row.status === "Inactive" ? "Inactive" : "Active",
+      })));
+    } catch (error) {
+      setStaff([]);
+      setNotice({ type: "error", text: errMsg(error, "Staff directory could not be loaded.") });
+    }
+  }, []);
+
   useEffect(() => {
     loadProperties();
     loadRooms();
   }, [loadProperties, loadRooms]);
 
   useEffect(() => {
-    supabase.auth
-      .getUser()
-      .then(({ data }) => {
-        setAuthEmail(data.user?.email ?? null);
-        setAuthUserId(data.user?.id ?? null);
-      })
-      .catch(() => {
-        setAuthEmail(null);
-        setAuthUserId(null);
-      });
+    loadOwnerStaff();
+  }, [loadOwnerStaff]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data.user) { setAuthEmail(null); setAuthUserId(null); return; }
+      const user = data.user;
+      const metadata = user.user_metadata ?? {};
+      const fullName = metadata.full_name ?? [metadata.first_name, metadata.last_name].filter(Boolean).join(" ");
+      setAuthEmail(user.email ?? null);
+      setAuthUserId(user.id);
+      setProfile({ name: String(fullName ?? ""), email: user.email ?? "", phone: String(metadata.phone ?? ""), role: "Property Owner" });
+    }).catch(() => {
+      if (!active) return;
+      setAuthEmail(null); setAuthUserId(null);
+    });
+    return () => { active = false; };
   }, []);
 
   const loadOwnerBookings = useCallback(async () => {
@@ -1176,41 +1192,66 @@ export default function OwnerPage() {
     setShowStaffModal(true);
   }
 
-  function addStaff() {
+  async function addStaff() {
     const name = staffForm.name.trim();
-    const email = staffForm.email.trim();
-
+    const email = staffForm.email.trim().toLowerCase();
     if (!name) return setStaffMessage("Full name is required.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return setStaffMessage("Enter a valid email address.");
-    }
-    if (staff.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
-      return setStaffMessage("A staff member with this email already exists.");
-    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setStaffMessage("Enter a valid email address.");
+    if (staff.some((member) => member.email.toLowerCase() === email)) return setStaffMessage("A staff member with this email already exists.");
 
-    setStaff((current) => [
-      ...current,
-      { id: Date.now(), name, role: staffForm.role, email, status: "Active" },
-    ]);
-    setShowStaffModal(false);
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Please sign in before managing staff.");
+      const { data, error } = await supabase.from("owner_staff")
+        .insert({ owner_id: authData.user.id, name, role: staffForm.role, email, status: "Active" })
+        .select("id, name, role, email, status").single();
+      if (error) throw error;
+      setStaff((current) => [...current, { ...data, id: String(data.id), status: data.status as "Active" | "Inactive" }]);
+      setShowStaffModal(false);
+      setStaffForm({ name: "", role: "Front Desk", email: "" });
+    } catch (error) {
+      setStaffMessage(errMsg(error, "Staff member could not be saved. Apply the owner staff migration first."));
+    }
   }
 
-  function deleteStaff(id: number) {
+  async function deleteStaff(id: string) {
     if (!window.confirm("Remove this staff member?")) return;
-    setStaff((current) => current.filter((member) => member.id !== id));
+    try {
+      const { data, error } = await supabase.from("owner_staff").delete().eq("id", id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Staff record was not deleted. Check owner permissions.");
+      setStaff((current) => current.filter((member) => member.id !== id));
+    } catch (error) {
+      setNotice({ type: "error", text: errMsg(error, "Staff member could not be removed.") });
+    }
   }
 
-  function toggleStaffStatus(id: number) {
-    setStaff((current) =>
-      current.map((member) =>
-        member.id === id
-          ? {
-              ...member,
-              status: member.status === "Active" ? "Inactive" : "Active",
-            }
-          : member
-      )
-    );
+  async function toggleStaffStatus(id: string) {
+    const member = staff.find((item) => item.id === id);
+    if (!member) return;
+    const status = member.status === "Active" ? "Inactive" : "Active";
+    try {
+      const { data, error } = await supabase.from("owner_staff")
+        .update({ status, updated_at: new Date().toISOString() }).eq("id", id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Staff status was not updated. Check owner permissions.");
+      setStaff((current) => current.map((item) => item.id === id ? { ...item, status } : item));
+    } catch (error) {
+      setNotice({ type: "error", text: errMsg(error, "Staff status could not be changed.") });
+    }
+  }
+
+  async function saveOwnerProfile(nextProfile: Profile) {
+    const { data, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    if (!data.user) throw new Error("Please sign in before updating your profile.");
+    const { error } = await supabase.auth.updateUser({
+      data: { full_name: nextProfile.name.trim(), phone: nextProfile.phone.trim() },
+    });
+    if (error) throw error;
+    setProfile({ ...nextProfile, email: data.user.email ?? nextProfile.email, role: profile.role });
+    setNotice({ type: "success", text: "Owner profile saved." });
   }
 
   /* =======================================================
@@ -2972,8 +3013,8 @@ function StaffPage({
 }: {
   staff: StaffMember[];
   onAdd: () => void;
-  onDelete: (id: number) => void;
-  onToggle: (id: number) => void;
+  onDelete: (id: string) => void;
+  onToggle: (id: string) => void;
 }) {
   return (
     <>
@@ -3063,9 +3104,10 @@ function SettingsPage({
   onSave,
 }: {
   profile: Profile;
-  onSave: (profile: Profile) => void;
+  onSave: (profile: Profile) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(profile);
+  useEffect(() => setDraft(profile), [profile]);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
@@ -3079,19 +3121,21 @@ function SettingsPage({
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
-  function save() {
+  async function save() {
     if (!draft.name.trim()) return setError("Full name is required.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) {
-      return setError("Enter a valid email address.");
+    try {
+      await onSave({
+        name: draft.name.trim(),
+        email: profile.email,
+        phone: draft.phone.trim(),
+        role: profile.role,
+      });
+      setSaved(true);
+      setError("");
+    } catch (saveError) {
+      setSaved(false);
+      setError(saveError instanceof Error ? saveError.message : "Profile could not be saved.");
     }
-
-    onSave({
-      name: draft.name.trim(),
-      email: draft.email.trim(),
-      phone: draft.phone.trim(),
-      role: draft.role.trim() || "Property Owner",
-    });
-    setSaved(true);
   }
 
   return (
