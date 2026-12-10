@@ -497,7 +497,7 @@ function BookingContent() {
               </p>
 
               <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                Who's staying?
+                Who&apos;s staying?
               </h1>
 
               <p className="mt-2 text-sm leading-6 text-neutral-500">
