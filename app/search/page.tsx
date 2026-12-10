@@ -108,7 +108,7 @@ function SearchResultsContent() {
             description: String(row.description ?? ""),
             amenities: Array.from(group?.amenities ?? []),
           };
-        }).filter((hotel) => hotel.slug.length > 0);
+        }).filter((hotel) => hotel.slug.length > 0 && hotel.price > 0);
 
         if (active) setHotels(mapped);
       } catch (error) {
