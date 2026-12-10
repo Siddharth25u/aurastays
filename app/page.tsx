@@ -191,11 +191,21 @@ export default async function Home() {
   ]);
 
   if (hotelsError) {
-    console.error("AURASTAYS hotels error:", hotelsError);
+    console.error("AURASTAYS hotels query failed:", {
+      message: hotelsError.message,
+      code: hotelsError.code,
+      details: hotelsError.details,
+      hint: hotelsError.hint,
+    });
   }
 
   if (roomsError) {
-    console.error("AURASTAYS rooms error:", roomsError);
+    console.error("AURASTAYS rooms query failed:", {
+      message: roomsError.message,
+      code: roomsError.code,
+      details: roomsError.details,
+      hint: roomsError.hint,
+    });
   }
 
   const rawHotels = (databaseHotels ?? []) as DatabaseHotel[];
