@@ -27,6 +27,8 @@ as $$
     and p_check_out > p_check_in
     and p_guests between 1 and 50
     and p_rooms between 1 and 5
+    and r.price is not null
+    and r.price > 0
     and lower(coalesce(r.status, 'available')) = 'available'
     and coalesce(r.max_guests, 0) * p_rooms >= p_guests
     and coalesce(r.inventory_count, 1) - coalesce((
