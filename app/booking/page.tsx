@@ -371,9 +371,10 @@ function BookingContent() {
       return;
     }
 
-    if (guests > room.max_guests) {
+    if (guests > room.max_guests * roomCount) {
+      const capacity = room.max_guests * roomCount;
       setError(
-        `This room allows a maximum of ${room.max_guests} guests.`,
+        `Your selected ${roomCount} room(s) can accommodate a maximum of ${capacity} guests.`,
       );
 
       return;
