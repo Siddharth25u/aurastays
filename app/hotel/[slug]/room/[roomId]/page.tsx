@@ -196,7 +196,6 @@ export default function RoomDetailsPage() {
    */
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize booking form with URL parameters.
     const urlCheckIn =
       searchParams.get("checkIn") || "";
 
@@ -207,6 +206,7 @@ export default function RoomDetailsPage() {
       searchParams.get("guests") || "2",
     );
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize booking form with URL parameters.
     setCheckIn(urlCheckIn);
     setCheckOut(urlCheckOut);
 
