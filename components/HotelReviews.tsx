@@ -81,12 +81,12 @@ export default function HotelReviews({
     }
 
     const reviewData: Review[] = (data ?? []).map(
-      (review) => ({
+      (review: { id: string; rating: number | string; comment: string; photos: unknown; created_at: string; guest_display_name?: string | null; owner_reply?: string | null }) => ({
         id: review.id,
         rating: Number(review.rating),
         comment: review.comment,
         photos: Array.isArray(review.photos)
-          ? (review.photos as string[])
+          ? review.photos.filter((photo): photo is string => typeof photo === "string")
           : null,
         created_at: review.created_at,
         guest_display_name: String(review.guest_display_name ?? "Verified guest"),
