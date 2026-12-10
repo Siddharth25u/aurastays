@@ -418,6 +418,7 @@ export default function BookingsPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load user bookings on page entry.
     loadBookings();
   }, []);
 
