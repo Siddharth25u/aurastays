@@ -28,6 +28,7 @@ function SearchResultsContent() {
   const checkIn = searchParams.get("checkIn") || "";
   const checkOut = searchParams.get("checkOut") || "";
   const guests = searchParams.get("guests") || "2";
+  const requestedRooms = searchParams.get("rooms") || "1";
 
   const [hotels, setHotels] = useState<SearchHotel[]>([]);
   const [hotelsLoading, setHotelsLoading] = useState(true);
@@ -50,7 +51,7 @@ function SearchResultsContent() {
         let availabilityByHotel = new Map<string, number>();
         if (checkIn && checkOut) {
           const requestedGuests = Math.max(1, Math.min(50, Number(guests) || 1));
-          const requestedRooms = Math.max(1, Math.min(5, Number(searchParams.get("rooms") || "1") || 1));
+          const requestedRooms = Math.max(1, Math.min(5, Number(requestedRooms) || 1));
           const { data: availabilityRows, error: availabilityError } = await supabase.rpc("search_available_hotels", {
             p_check_in: checkIn,
             p_check_out: checkOut,
@@ -111,7 +112,7 @@ function SearchResultsContent() {
 
     loadHotels();
     return () => { active = false; };
-  }, [checkIn, checkOut, guests, searchParams]);
+  }, [checkIn, checkOut, guests, requestedRooms]);
 
   const [maxPrice, setMaxPrice] = useState(12000);
   const [minRating, setMinRating] = useState(0);
