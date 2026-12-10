@@ -1087,7 +1087,7 @@ export default function RoomDetailsPage() {
               </div>
 
               <p className="mt-4 text-center text-xs text-neutral-400">
-                You won't be charged yet
+                You won&apos;t be charged yet
               </p>
             </div>
           </aside>
