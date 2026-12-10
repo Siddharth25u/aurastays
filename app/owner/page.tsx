@@ -655,6 +655,33 @@ export default function OwnerPage() {
   const loadOwnerReviews = useCallback(async () => {
     setReviewsLoading(true);
     try {
+      // Check the signed-in account's role before calling the owner-only RPC.
+      // The RPC deliberately raises for customer accounts; avoid turning that
+      // expected authorization result into a noisy console error.
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) {
+        setReviews([]);
+        setNotice({ type: "error", text: "Please sign in with an owner account to view reviews." });
+        return;
+      }
+
+      const { data: roleRow, error: roleError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", authData.user.id)
+        .maybeSingle();
+      if (roleError) throw roleError;
+
+      if (!roleRow || !["owner", "admin"].includes(roleRow.role)) {
+        setReviews([]);
+        setNotice({
+          type: "error",
+          text: "This account does not have owner or admin access. Sign in with an owner account to manage property reviews.",
+        });
+        return;
+      }
+
       const { data, error } = await supabase.rpc("get_owner_reviews");
       if (error) throw error;
 
