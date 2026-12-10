@@ -127,6 +127,9 @@ type Profile = {
   email: string;
   phone: string;
   role: string;
+  emailNotifications: boolean;
+  bookingNotifications: boolean;
+  reviewNotifications: boolean;
 };
 
 type Notice = { type: "error" | "success"; text: string };
@@ -431,7 +434,7 @@ export default function OwnerPage() {
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [bookingActionId, setBookingActionId] = useState<string | null>(null);
   const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [profile, setProfile] = useState<Profile>({ name: "", email: "", phone: "", role: "Property Owner" });
+  const [profile, setProfile] = useState<Profile>({ name: "", email: "", phone: "", role: "Property Owner", emailNotifications: true, bookingNotifications: true, reviewNotifications: true });
 
   /* ---------- Search / filter ---------- */
 
@@ -595,7 +598,8 @@ export default function OwnerPage() {
       const fullName = metadata.full_name ?? [metadata.first_name, metadata.last_name].filter(Boolean).join(" ");
       setAuthEmail(user.email ?? null);
       setAuthUserId(user.id);
-      setProfile({ name: String(fullName ?? ""), email: user.email ?? "", phone: String(metadata.phone ?? ""), role: "Property Owner" });
+      const preferences = metadata.notification_preferences ?? {};
+      setProfile({ name: String(fullName ?? ""), email: user.email ?? "", phone: String(metadata.phone ?? ""), role: "Property Owner", emailNotifications: preferences.email !== false, bookingNotifications: preferences.bookings !== false, reviewNotifications: preferences.reviews !== false });
     }).catch(() => {
       if (!active) return;
       setAuthEmail(null); setAuthUserId(null);
@@ -1247,7 +1251,7 @@ export default function OwnerPage() {
     if (authError) throw authError;
     if (!data.user) throw new Error("Please sign in before updating your profile.");
     const { error } = await supabase.auth.updateUser({
-      data: { full_name: nextProfile.name.trim(), phone: nextProfile.phone.trim() },
+      data: { full_name: nextProfile.name.trim(), phone: nextProfile.phone.trim(), notification_preferences: { email: nextProfile.emailNotifications, bookings: nextProfile.bookingNotifications, reviews: nextProfile.reviewNotifications } },
     });
     if (error) throw error;
     setProfile({ ...nextProfile, email: data.user.email ?? nextProfile.email, role: profile.role });
@@ -1967,7 +1971,7 @@ export default function OwnerPage() {
       {showStaffModal && (
         <Modal
           title="Add Staff Member"
-          description="Give a staff member access to property operations."
+          description="Add a staff contact to your roster. This does not create a login or grant dashboard access."
           onClose={() => setShowStaffModal(false)}
         >
           <div className="space-y-4">
@@ -3107,13 +3111,18 @@ function SettingsPage({
   onSave: (profile: Profile) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(profile);
-  useEffect(() => setDraft(profile), [profile]);
+  useEffect(() => {
+    setDraft(profile);
+    setEmailNotifications(profile.emailNotifications);
+    setBookingNotifications(profile.bookingNotifications);
+    setReviewNotifications(profile.reviewNotifications);
+  }, [profile]);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [bookingNotifications, setBookingNotifications] = useState(true);
-  const [reviewNotifications, setReviewNotifications] = useState(true);
+  const [emailNotifications, setEmailNotifications] = useState(profile.emailNotifications);
+  const [bookingNotifications, setBookingNotifications] = useState(profile.bookingNotifications);
+  const [reviewNotifications, setReviewNotifications] = useState(profile.reviewNotifications);
 
   function update(key: keyof Profile, value: string) {
     setSaved(false);
@@ -3129,6 +3138,9 @@ function SettingsPage({
         email: profile.email,
         phone: draft.phone.trim(),
         role: profile.role,
+        emailNotifications,
+        bookingNotifications,
+        reviewNotifications,
       });
       setSaved(true);
       setError("");
