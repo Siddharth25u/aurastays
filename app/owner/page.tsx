@@ -3231,6 +3231,16 @@ function SettingsPage({
             enabled={reviewNotifications}
             setEnabled={setReviewNotifications}
           />
+          <div className="mt-5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={save}
+              className="rounded-xl bg-[#17212B] px-4 py-3 text-sm font-semibold text-white hover:bg-[#273542]"
+            >
+              Save notification preferences
+            </button>
+            {saved && <span className="text-xs font-semibold text-[#176B61]">Saved</span>}
+          </div>
         </SettingsCard>
       </div>
     </>
