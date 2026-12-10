@@ -59,7 +59,7 @@ function SearchResultsContent() {
             p_rooms: requestedRoomCount,
           });
           if (availabilityError) throw availabilityError;
-          availabilityByHotel = new Map((availabilityRows ?? []).map((item) => [String(item.hotel_id), Number(item.starting_price)]));
+          availabilityByHotel = new Map<string, number>((availabilityRows ?? []).map((item): [string, number] => [String(item.hotel_id), Number(item.starting_price)]));
         }
         const ids = rows.map((row) => row.id);
         const { data: roomRows, error: roomError } = ids.length
