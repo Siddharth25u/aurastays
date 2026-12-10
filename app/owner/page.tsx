@@ -3162,6 +3162,7 @@ function SettingsPage({
               type="email"
               value={draft.email}
               onChange={(value) => update("email", value)}
+              disabled
             />
             <Field
               label="Phone"
@@ -3173,6 +3174,7 @@ function SettingsPage({
               label="Role"
               value={draft.role}
               onChange={(value) => update("role", value)}
+              disabled
             />
           </div>
 
@@ -3781,12 +3783,14 @@ function Field({
   onChange,
   placeholder,
   type = "text",
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   type?: string;
+  disabled?: boolean;
 }) {
   return (
     <div>
@@ -3796,7 +3800,8 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="mt-2 w-full rounded-xl border border-[#E3E8EC] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[#176B61] focus:ring-2 focus:ring-[#176B61]/10"
+        disabled={disabled}
+        className="mt-2 w-full rounded-xl border border-[#E3E8EC] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[#176B61] focus:ring-2 focus:ring-[#176B61]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9FA] disabled:text-[#89939D]"
       />
     </div>
   );
