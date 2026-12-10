@@ -49,9 +49,18 @@ function SearchResultsContent() {
 
         const rows = hotelRows ?? [];
         let availabilityByHotel = new Map<string, number>();
+        if (Boolean(checkIn) !== Boolean(checkOut)) {
+          throw new Error("Select both check-in and check-out dates to search availability.");
+        }
         if (checkIn && checkOut) {
-          const requestedGuests = Math.max(1, Math.min(50, Number(guests) || 1));
-          const requestedRoomCount = Math.max(1, Math.min(5, Number(requestedRooms) || 1));
+          const requestedGuests = Number(guests);
+          const requestedRoomCount = Number(requestedRooms);
+          if (!Number.isInteger(requestedGuests) || requestedGuests < 1 || requestedGuests > 50) {
+            throw new Error("Guest count must be between 1 and 50.");
+          }
+          if (!Number.isInteger(requestedRoomCount) || requestedRoomCount < 1 || requestedRoomCount > 5) {
+            throw new Error("Room count must be between 1 and 5.");
+          }
           const { data: availabilityRows, error: availabilityError } = await supabase.rpc("search_available_hotels", {
             p_check_in: checkIn,
             p_check_out: checkOut,
