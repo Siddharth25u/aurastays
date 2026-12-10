@@ -580,11 +580,13 @@ export default function OwnerPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate owner properties and rooms on entry.
     loadProperties();
     loadRooms();
   }, [loadProperties, loadRooms]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the owner staff roster on entry.
     loadOwnerStaff();
   }, [loadOwnerStaff]);
 
@@ -677,6 +679,7 @@ export default function OwnerPage() {
 
   useEffect(() => {
     if (!authUserId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load owner data and subscribe to updates.
     loadOwnerBookings();
     loadOwnerReviews();
 
@@ -1684,7 +1687,7 @@ export default function OwnerPage() {
           )}
 
           {activePage === "Settings" && (
-            <SettingsPage profile={profile} onSave={setProfile} />
+            <SettingsPage key={profile.email} profile={profile} onSave={saveOwnerProfile} />
           )}
 
           {activePage === "Help & Support" && <HelpPage />}
@@ -2090,6 +2093,7 @@ function Dashboard({
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- avoid a server/client date hydration mismatch.
     setNow(new Date());
   }, []);
 
@@ -3111,20 +3115,13 @@ function SettingsPage({
   onSave: (profile: Profile) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(profile);
-  useEffect(() => {
-    setDraft(profile);
-    setEmailNotifications(profile.emailNotifications);
-    setBookingNotifications(profile.bookingNotifications);
-    setReviewNotifications(profile.reviewNotifications);
-  }, [profile]);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-
   const [emailNotifications, setEmailNotifications] = useState(profile.emailNotifications);
   const [bookingNotifications, setBookingNotifications] = useState(profile.bookingNotifications);
   const [reviewNotifications, setReviewNotifications] = useState(profile.reviewNotifications);
 
-  function update(key: keyof Profile, value: string) {
+  function update(key: "name" | "email" | "phone" | "role", value: string) {
     setSaved(false);
     setError("");
     setDraft((current) => ({ ...current, [key]: value }));
@@ -3359,11 +3356,8 @@ function PropertyImage({
   className?: string;
   fallback: ReactNode;
 }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
 
   if (!src || failed) return <>{fallback}</>;
 
@@ -3374,7 +3368,7 @@ function PropertyImage({
       alt={alt}
       className={className}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   );
 }
