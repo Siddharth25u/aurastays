@@ -111,7 +111,7 @@ function SearchResultsContent() {
 
     loadHotels();
     return () => { active = false; };
-  }, []);
+  }, [checkIn, checkOut, guests, searchParams]);
 
   const [maxPrice, setMaxPrice] = useState(12000);
   const [minRating, setMinRating] = useState(0);
