@@ -51,12 +51,12 @@ function SearchResultsContent() {
         let availabilityByHotel = new Map<string, number>();
         if (checkIn && checkOut) {
           const requestedGuests = Math.max(1, Math.min(50, Number(guests) || 1));
-          const requestedRooms = Math.max(1, Math.min(5, Number(requestedRooms) || 1));
+          const requestedRoomCount = Math.max(1, Math.min(5, Number(requestedRooms) || 1));
           const { data: availabilityRows, error: availabilityError } = await supabase.rpc("search_available_hotels", {
             p_check_in: checkIn,
             p_check_out: checkOut,
             p_guests: requestedGuests,
-            p_rooms: requestedRooms,
+            p_rooms: requestedRoomCount,
           });
           if (availabilityError) throw availabilityError;
           availabilityByHotel = new Map((availabilityRows ?? []).map((item) => [String(item.hotel_id), Number(item.starting_price)]));
