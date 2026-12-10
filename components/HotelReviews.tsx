@@ -151,29 +151,14 @@ export default function HotelReviews({
         return;
       }
 
-      if (!user.email) {
-        setBookingError(
-          "Your account does not have an email address."
-        );
-        setEligibleBookings([]);
-        setSelectedBookingId("");
-        return;
-      }
-
-      console.log("Logged-in Auth user ID:", user.id);
-      console.log("Logged-in email:", user.email);
-      console.log("Current hotel ID:", hotelId);
-
-      // 2. Find the matching row in the customers table.
-      // bookings.customer_id references customers.id.
+      // Resolve the customer profile through the immutable Auth user ID.
       const {
         data: customer,
         error: customerError,
       } = await supabase
         .from("customers")
         .select("id")
-        .ilike("email", user.email)
-        .limit(1)
+        .eq("auth_user_id", user.id)
         .maybeSingle();
 
       if (customerError) {
