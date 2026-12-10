@@ -89,42 +89,37 @@ export default function SignupPage() {
         return;
       }
 
-      // Send welcome email through Supabase Edge Function
-      const { data: emailData, error: emailError } =
-        await supabase.functions.invoke("send-auth-email", {
-          body: {
-            type: "welcome",
-          },
-        });
-
-      if (emailError) {
-        console.error("Welcome email error:", emailError);
-
-        // Account is already created.
-        // Email failure should not make signup fail.
-        setSuccess(
-          "Account created successfully, but the welcome email could not be sent."
+      // Welcome email is non-blocking: account creation must succeed even
+      // when Resend is in test mode or the sender domain is not verified.
+      let emailData: { success?: boolean; skipped?: boolean; message?: string } | null = null;
+      try {
+        const { data, error: emailError } = await supabase.functions.invoke(
+          "send-auth-email",
+          { body: { type: "welcome" } }
         );
 
-        setTimeout(() => {
-          router.push("/");
-          router.refresh();
-        }, 1500);
-
-        return;
+        if (emailError) {
+          console.error("Welcome email invocation failed:", emailError);
+        } else {
+          emailData = data;
+        }
+      } catch (emailInvocationError) {
+        console.error("Welcome email invocation threw:", emailInvocationError);
       }
 
-      console.log("Welcome email response:", emailData);
+      if (emailData?.success) {
+        setSuccess("Account created successfully! Welcome email sent.");
+      } else {
+        setSuccess(
+          emailData?.message ||
+            "Account created successfully. Email delivery is temporarily unavailable."
+        );
+      }
 
-      setSuccess(
-        "Account created successfully! Welcome email sent to your Gmail."
-      );
-
-      // Redirect to home page
       setTimeout(() => {
         router.push("/");
         router.refresh();
-      }, 1500);
+      }, 1800);
     } catch (err) {
       console.error("Signup error:", err);
 
