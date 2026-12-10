@@ -47,6 +47,19 @@ function SearchResultsContent() {
         if (hotelError) throw hotelError;
 
         const rows = hotelRows ?? [];
+        let availabilityByHotel = new Map<string, number>();
+        if (checkIn && checkOut) {
+          const requestedGuests = Math.max(1, Math.min(50, Number(guests) || 1));
+          const requestedRooms = Math.max(1, Math.min(5, Number(searchParams.get("rooms") || "1") || 1));
+          const { data: availabilityRows, error: availabilityError } = await supabase.rpc("search_available_hotels", {
+            p_check_in: checkIn,
+            p_check_out: checkOut,
+            p_guests: requestedGuests,
+            p_rooms: requestedRooms,
+          });
+          if (availabilityError) throw availabilityError;
+          availabilityByHotel = new Map((availabilityRows ?? []).map((item) => [String(item.hotel_id), Number(item.starting_price)]));
+        }
         const ids = rows.map((row) => row.id);
         const { data: roomRows, error: roomError } = ids.length
           ? await supabase.from("rooms").select("hotel_id, price, amenities").in("hotel_id", ids)
@@ -67,9 +80,9 @@ function SearchResultsContent() {
           roomData.set(room.hotel_id, group);
         }
 
-        const mapped: SearchHotel[] = rows.map((row) => {
+        const mapped: SearchHotel[] = rows.filter((row) => !checkIn || !checkOut || availabilityByHotel.has(String(row.id))).map((row) => {
           const group = roomData.get(row.id);
-          const startingPrice = group?.prices.length ? Math.min(...group.prices) : 0;
+          const startingPrice = availabilityByHotel.get(String(row.id)) ?? (group?.prices.length ? Math.min(...group.prices) : 0);
           return {
             id: String(row.id),
             dbId: String(row.id),
@@ -339,7 +352,7 @@ function SearchResultsContent() {
           {/* RESULTS */}
           <div>
             {hotelsLoading ? (
-              <div className="flex min-h-[420px] items-center justify-center rounded-3xl bg-white text-sm text-neutral-500">Loading available stays...</div>
+              <div className="flex min-h-[420px] items-center justify-center rounded-3xl bg-white text-sm text-neutral-500">Loading stays...</div>
             ) : hotelsError ? (
               <div role="alert" className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">Unable to load stays: {hotelsError}</div>
             ) : filteredHotels.length > 0 ? (
