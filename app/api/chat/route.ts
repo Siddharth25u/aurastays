@@ -33,6 +33,34 @@ const MODELS = [
 
 const MAX_RETRIES_PER_MODEL = 1;
 const RETRY_DELAY_MS = 1500;
+const MAX_BODY_BYTES = 32_768;
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_CHARS = 4_000;
+const MAX_CONVERSATION_CHARS = 12_000;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 12;
+
+// Best-effort per-instance protection. Use a shared edge limiter for a strict
+// distributed limit across serverless instances.
+const requestBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const current = requestBuckets.get(key);
+  if (!current || current.resetAt <= now) {
+    requestBuckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  if (current.count >= RATE_LIMIT_MAX_REQUESTS) return true;
+  current.count += 1;
+
+  if (requestBuckets.size > 5_000) {
+    for (const [bucketKey, bucket] of requestBuckets) {
+      if (bucket.resetAt <= now) requestBuckets.delete(bucketKey);
+    }
+  }
+  return false;
+}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -100,6 +128,15 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const clientIp = forwardedFor || request.headers.get("x-real-ip") || "unknown";
+    if (isRateLimited(clientIp)) {
+      return Response.json(
+        { error: "Too many messages. Please wait a minute and try again." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+
     // --------------------------------------------------
     // 1. CHECK API KEY
     // --------------------------------------------------
@@ -120,36 +157,44 @@ export async function POST(request: Request) {
     // --------------------------------------------------
 
     let body: RequestBody;
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return createErrorResponse("Request body is too large.", 413);
+    }
 
     try {
-      body = (await request.json()) as RequestBody;
+      body = JSON.parse(rawBody) as RequestBody;
     } catch {
-      return createErrorResponse(
-        "Invalid JSON request.",
-        400
-      );
+      return createErrorResponse("Invalid JSON request.", 400);
     }
 
     if (!Array.isArray(body.messages)) {
-      return createErrorResponse(
-        "messages must be an array.",
-        400
-      );
+      return createErrorResponse("messages must be an array.", 400);
+    }
+    if (body.messages.length > MAX_MESSAGES) {
+      return createErrorResponse(`A maximum of ${MAX_MESSAGES} messages is allowed.`, 400);
     }
 
     // --------------------------------------------------
     // 3. VALIDATE MESSAGES
     // --------------------------------------------------
 
-    const validMessages: ChatMessage[] = body.messages
-      .filter(
-        (message): message is ChatMessage =>
-          (message?.role === "user" ||
-            message?.role === "assistant") &&
-          typeof message?.content === "string" &&
-          message.content.trim().length > 0
-      )
-      .slice(-20);
+    const hasInvalidMessage = body.messages.some((message) =>
+      !message ||
+      (message.role !== "user" && message.role !== "assistant") ||
+      typeof message.content !== "string" ||
+      message.content.trim().length === 0 ||
+      message.content.length > MAX_MESSAGE_CHARS
+    );
+    if (hasInvalidMessage) {
+      return createErrorResponse("Each message must have a valid role and contain 1–4,000 characters.", 400);
+    }
+
+    const validMessages = body.messages as ChatMessage[];
+    const conversationLength = validMessages.reduce((total, message) => total + message.content.length, 0);
+    if (conversationLength > MAX_CONVERSATION_CHARS) {
+      return createErrorResponse("The conversation is too long. Start a new chat and try again.", 413);
+    }
 
     if (validMessages.length === 0) {
       return createErrorResponse(
