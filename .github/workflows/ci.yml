@@ -56,6 +56,12 @@ jobs:
             git commit -m "chore: synchronize npm lockfile"
             git push origin "HEAD:$HEAD_REF"
           fi
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + '; direct=' + v.isDirect + '; fix=' + JSON.stringify(v.fixAvailable)); console.log('Total vulnerabilities:', JSON.stringify(a.metadata?.vulnerabilities || {}));"
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          node -e "const a=require('./npm-audit-production.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log('PRODUCTION ' + name + ': ' + v.severity + '; fix=' + JSON.stringify(v.fixAvailable)); console.log('Production vulnerabilities:', JSON.stringify(a.metadata?.vulnerabilities || {}));"
       - name: Lint
         run: npm run lint
       - name: Type check
