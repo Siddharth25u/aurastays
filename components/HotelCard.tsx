@@ -50,6 +50,7 @@ export default function HotelCard({ hotel }: HotelCardProps) {
    */
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialize card booking links from URL parameters.
     const params = new URLSearchParams(
       window.location.search
     );
