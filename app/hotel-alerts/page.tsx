@@ -20,7 +20,10 @@ export default function HotelAlertsPage() {
   if(error)setError(error.message);else setRows((data??[]) as Alert[]);
   setLoading(false);
  },[router]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load alerts on page entry.
+  void load();
+ },[load]);
  const markRead=async(id:string)=>{
   const {error}=await supabase.from("hotel_watch_alerts").update({read_at:new Date().toISOString()}).eq("id",id);
   if(error){setError(error.message);return;}

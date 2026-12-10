@@ -418,6 +418,7 @@ export default function BookingsPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load user bookings on page entry.
     loadBookings();
   }, []);
 
@@ -538,7 +539,7 @@ export default function BookingsPage() {
               </h2>
 
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-neutral-500">
-                You haven't made any reservations yet.
+                You haven&apos;t made any reservations yet.
                 Explore our stays and plan your next
                 getaway.
               </p>

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ChevronDown,
@@ -14,7 +14,10 @@ import {
 
 import Navbar from "@/components/Navbar";
 import HotelCard from "@/components/HotelCard";
-import { hotels } from "@/data/hotels";
+import type { Hotel } from "@/data/hotels";
+import { supabase } from "@/lib/supabase";
+
+type SearchHotel = Hotel & { dbId: string; startingPrice: number };
 
 function SearchResultsContent() {
   const searchParams = useSearchParams();
@@ -25,6 +28,100 @@ function SearchResultsContent() {
   const checkIn = searchParams.get("checkIn") || "";
   const checkOut = searchParams.get("checkOut") || "";
   const guests = searchParams.get("guests") || "2";
+  const requestedRooms = searchParams.get("rooms") || "1";
+
+  const [hotels, setHotels] = useState<SearchHotel[]>([]);
+  const [hotelsLoading, setHotelsLoading] = useState(true);
+  const [hotelsError, setHotelsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadHotels() {
+      setHotelsLoading(true);
+      setHotelsError("");
+      try {
+        const { data: hotelRows, error: hotelError } = await supabase
+          .from("hotels")
+          .select("id, slug, name, location, type, description, rating, review_count, image")
+          .order("created_at", { ascending: false });
+        if (hotelError) throw hotelError;
+
+        const rows = hotelRows ?? [];
+        let availabilityByHotel = new Map<string, number>();
+        if (Boolean(checkIn) !== Boolean(checkOut)) {
+          throw new Error("Select both check-in and check-out dates to search availability.");
+        }
+        if (checkIn && checkOut) {
+          const requestedGuests = Number(guests);
+          const requestedRoomCount = Number(requestedRooms);
+          if (!Number.isInteger(requestedGuests) || requestedGuests < 1 || requestedGuests > 50) {
+            throw new Error("Guest count must be between 1 and 50.");
+          }
+          if (!Number.isInteger(requestedRoomCount) || requestedRoomCount < 1 || requestedRoomCount > 5) {
+            throw new Error("Room count must be between 1 and 5.");
+          }
+          const { data: availabilityRows, error: availabilityError } = await supabase.rpc("search_available_hotels", {
+            p_check_in: checkIn,
+            p_check_out: checkOut,
+            p_guests: requestedGuests,
+            p_rooms: requestedRoomCount,
+          });
+          if (availabilityError) throw availabilityError;
+          availabilityByHotel = new Map<string, number>((availabilityRows ?? []).map((item: { hotel_id: string; starting_price: number | string }): [string, number] => [String(item.hotel_id), Number(item.starting_price)]));
+        }
+        const ids = rows.map((row) => row.id);
+        const { data: roomRows, error: roomError } = ids.length
+          ? await supabase.from("rooms").select("hotel_id, price, amenities").in("hotel_id", ids)
+          : { data: [], error: null };
+        if (roomError) throw roomError;
+
+        const roomData = new Map<string, { prices: number[]; amenities: Set<string> }>();
+        for (const room of roomRows ?? []) {
+          const group = roomData.get(room.hotel_id) ?? { prices: [], amenities: new Set<string>() };
+          const price = Number(room.price);
+          if (Number.isFinite(price) && price > 0) group.prices.push(price);
+          if (Array.isArray(room.amenities)) {
+            room.amenities.forEach((item: unknown) => {
+              const value = String(item).trim();
+              if (value) group.amenities.add(value);
+            });
+          }
+          roomData.set(room.hotel_id, group);
+        }
+
+        const mapped: SearchHotel[] = rows.filter((row) => !checkIn || !checkOut || availabilityByHotel.has(String(row.id))).map((row) => {
+          const group = roomData.get(row.id);
+          const startingPrice = availabilityByHotel.get(String(row.id)) ?? (group?.prices.length ? Math.min(...group.prices) : 0);
+          return {
+            id: String(row.id),
+            dbId: String(row.id),
+            slug: String(row.slug ?? ""),
+            name: String(row.name ?? "Unnamed property"),
+            location: String(row.location ?? ""),
+            type: String(row.type ?? "Hotel"),
+            rating: Number(row.rating ?? 0),
+            reviews: Number(row.review_count ?? 0),
+            price: startingPrice,
+            startingPrice,
+            image: String(row.image ?? ""),
+            description: String(row.description ?? ""),
+            amenities: Array.from(group?.amenities ?? []),
+          };
+        }).filter((hotel) => hotel.slug.length > 0 && hotel.price > 0);
+
+        if (active) setHotels(mapped);
+      } catch (error) {
+        console.error("Search hotel loading error:", error);
+        if (active) setHotelsError(error instanceof Error ? error.message : "Hotels could not be loaded.");
+      } finally {
+        if (active) setHotelsLoading(false);
+      }
+    }
+
+    loadHotels();
+    return () => { active = false; };
+  }, [checkIn, checkOut, guests, requestedRooms]);
 
   const [maxPrice, setMaxPrice] = useState(12000);
   const [minRating, setMinRating] = useState(0);
@@ -73,7 +170,7 @@ function SearchResultsContent() {
         selectedLocation === "Anywhere" ||
         hotel.location === selectedLocation;
 
-      const matchesPrice = hotel.price <= maxPrice;
+      const matchesPrice = maxPrice >= 12000 || hotel.price <= maxPrice;
 
       const matchesRating = hotel.rating >= minRating;
 
@@ -124,6 +221,7 @@ function SearchResultsContent() {
     hotelType,
     selectedAmenities,
     sortBy,
+    hotels,
   ]);
 
   const toggleAmenity = (amenity: string) => {
@@ -263,7 +361,11 @@ function SearchResultsContent() {
 
           {/* RESULTS */}
           <div>
-            {filteredHotels.length > 0 ? (
+            {hotelsLoading ? (
+              <div className="flex min-h-[420px] items-center justify-center rounded-3xl bg-white text-sm text-neutral-500">Loading stays...</div>
+            ) : hotelsError ? (
+              <div role="alert" className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">Unable to load stays: {hotelsError}</div>
+            ) : filteredHotels.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-2">
                 {filteredHotels.map((hotel) => (
                   <HotelCard key={hotel.id} hotel={hotel} />

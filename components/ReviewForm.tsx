@@ -44,6 +44,7 @@ export default function ReviewForm({
 
   const MAX_IMAGES = 5;
   const MAX_FILE_SIZE = 5 * 1024 * 1024;
+  const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
   const STORAGE_BUCKET = "review-photos";
 
   const handleImageSelect = (
@@ -73,13 +74,13 @@ export default function ReviewForm({
 
     const invalidFile = filesToAdd.find(
       (file) =>
-        !file.type.startsWith("image/") ||
+        !ALLOWED_IMAGE_TYPES.has(file.type) ||
         file.size > MAX_FILE_SIZE
     );
 
     if (invalidFile) {
       setError(
-        "Please upload image files smaller than 5 MB."
+        "Please upload JPG, PNG, WebP or AVIF images smaller than 5 MB."
       );
 
       event.target.value = "";
@@ -125,9 +126,16 @@ export default function ReviewForm({
     const uploadedPhotoUrls: string[] = [];
 
     for (const image of images) {
-      const fileExtension =
-        image.file.name.split(".").pop()?.toLowerCase() ||
-        "jpg";
+      const fileExtensionByType: Record<string, string> = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+        "image/avif": "avif",
+      };
+      const fileExtension = fileExtensionByType[image.file.type];
+      if (!fileExtension) {
+        throw new Error("Unsupported review photo format.");
+      }
 
       const safeFileName = image.file.name
         .replace(/\.[^/.]+$/, "")

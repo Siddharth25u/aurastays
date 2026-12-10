@@ -18,6 +18,16 @@ type ReviewRating = {
   rating: number | string;
 };
 
+type RoomPriceRecord = {
+  price?: unknown;
+  price_per_night?: unknown;
+  pricePerNight?: unknown;
+  base_price?: unknown;
+  basePrice?: unknown;
+  nightly_price?: unknown;
+  nightlyPrice?: unknown;
+};
+
 export default function HotelCard({ hotel }: HotelCardProps) {
   const [rating, setRating] = useState(
     Number(hotel.rating || 0)
@@ -54,6 +64,7 @@ export default function HotelCard({ hotel }: HotelCardProps) {
       window.location.search
     );
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialize card booking links from URL parameters.
     setCheckIn(params.get("checkIn") || "");
     setCheckOut(params.get("checkOut") || "");
     setGuests(params.get("guests") || "2");
@@ -116,7 +127,7 @@ export default function HotelCard({ hotel }: HotelCardProps) {
 
       if (!roomsError && rooms) {
         const roomPrices = rooms
-          .map((room: any) => {
+          .map((room: RoomPriceRecord) => {
             const possiblePrice =
               room.price ??
               room.price_per_night ??

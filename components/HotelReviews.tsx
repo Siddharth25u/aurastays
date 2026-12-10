@@ -81,12 +81,12 @@ export default function HotelReviews({
     }
 
     const reviewData: Review[] = (data ?? []).map(
-      (review) => ({
+      (review: { id: string; rating: number | string; comment: string; photos: unknown; created_at: string; guest_display_name?: string | null; owner_reply?: string | null }) => ({
         id: review.id,
         rating: Number(review.rating),
         comment: review.comment,
         photos: Array.isArray(review.photos)
-          ? (review.photos as string[])
+          ? review.photos.filter((photo): photo is string => typeof photo === "string")
           : null,
         created_at: review.created_at,
         guest_display_name: String(review.guest_display_name ?? "Verified guest"),
@@ -151,29 +151,14 @@ export default function HotelReviews({
         return;
       }
 
-      if (!user.email) {
-        setBookingError(
-          "Your account does not have an email address."
-        );
-        setEligibleBookings([]);
-        setSelectedBookingId("");
-        return;
-      }
-
-      console.log("Logged-in Auth user ID:", user.id);
-      console.log("Logged-in email:", user.email);
-      console.log("Current hotel ID:", hotelId);
-
-      // 2. Find the matching row in the customers table.
-      // bookings.customer_id references customers.id.
+      // Resolve the customer profile through the immutable Auth user ID.
       const {
         data: customer,
         error: customerError,
       } = await supabase
         .from("customers")
         .select("id")
-        .ilike("email", user.email)
-        .limit(1)
+        .eq("auth_user_id", user.id)
         .maybeSingle();
 
       if (customerError) {
@@ -285,6 +270,7 @@ export default function HotelReviews({
    */
   useEffect(() => {
     if (showReviewForm) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch eligible bookings when the review form opens.
       loadEligibleBookings();
     }
   }, [
@@ -297,6 +283,7 @@ export default function HotelReviews({
    */
   useEffect(() => {
     if (!hotelId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch initial review state.
       loadReviews();
       return;
     }

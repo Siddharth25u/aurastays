@@ -14,14 +14,32 @@ import {
   Receipt,
 } from "lucide-react";
 
-import { hotels } from "@/data/hotels";
 import { supabase } from "@/lib/supabase";
+
+type Related<T> = T | T[] | null;
+type ConfirmationBooking = {
+  id: string;
+  booking_number: string | null;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  rooms: number;
+  nights: number;
+  room_price: number;
+  subtotal: number;
+  tax: number;
+  total: number;
+  status: string;
+  hotel: Related<{ name: string; location: string; image: string | null }>;
+  room: Related<{ name: string; image: string | null }>;
+  payment: Related<{ status: string }>;
+};
 
 function ConfirmationContent() {
   const searchParams = useSearchParams();
 
   const bookingId = searchParams.get("bookingId") || "";
-  const [booking, setBooking] = useState<any>(null);
+  const [booking, setBooking] = useState<ConfirmationBooking | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -73,7 +91,6 @@ function ConfirmationContent() {
   const checkOut = booking.check_out;
   const guests = Number(booking.guests);
   const roomCount = Number(booking.rooms);
-  const nights = Number(booking.nights);
   const subtotal = Number(booking.subtotal);
   const tax = Number(booking.tax);
   const finalTotal = Number(booking.total);
